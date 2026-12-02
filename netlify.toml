@@ -1,0 +1,13 @@
+# Build settings for the Vite frontend. These override the dashboard values
+# (which contained stray whitespace that broke base directory resolution).
+[build]
+  base = "frontend"
+  command = "npm ci --include=dev && npm run build"
+  publish = "dist"
+
+# Single-page app: serve index.html for every route so shared or refreshed
+# links like /dashboard load instead of returning 404.
+[[redirects]]
+  from = "/*"
+  to = "/index.html"
+  status = 200
