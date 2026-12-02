@@ -1,0 +1,177 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Transform: AWS::Serverless-2016-10-31
+Description: >
+  ResQCloud - Cloud-Based Emergency Response and Resource Management System
+  Serverless stack: API Gateway (HTTP API), Lambda, DynamoDB (4 tables), S3, SNS
+
+Parameters:
+  StageName:
+    Type: String
+    Default: prod
+  JwtSecret:
+    Type: String
+    NoEcho: true
+    Default: replace-with-ssm-or-secrets-manager-value
+  CorsOrigin:
+    Type: String
+    Default: '*'
+
+Globals:
+  Function:
+    Timeout: 15
+    MemorySize: 512
+    Runtime: nodejs20.x
+
+Resources:
+  EmergencyApi:
+    Type: AWS::Serverless::HttpApi
+    Properties:
+      StageName: !Ref StageName
+      CorsConfiguration:
+        AllowOrigins:
+          - !Ref CorsOrigin
+        AllowHeaders:
+          - Authorization
+          - Content-Type
+        AllowMethods:
+          - GET
+          - POST
+          - PATCH
+          - PUT
+          - DELETE
+          - OPTIONS
+
+  EmergencyApiFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: ../backend/
+      Handler: src/lambda.handler
+      Environment:
+        Variables:
+          NODE_ENV: production
+          USE_MOCK_MODE: 'false'
+          CORS_ORIGIN: !Ref CorsOrigin
+          JWT_SECRET: !Ref JwtSecret
+          DYNAMODB_INCIDENTS_TABLE: !Ref IncidentsTable
+          DYNAMODB_RESOURCES_TABLE: !Ref ResourcesTable
+          DYNAMODB_TEAMS_TABLE: !Ref TeamsTable
+          DYNAMODB_USERS_TABLE: !Ref UsersTable
+          S3_BUCKET: !Ref EvidenceBucket
+          SNS_TOPIC_ARN: !Ref EmergencyAlertsTopic
+      Policies:
+        - DynamoDBCrudPolicy:
+            TableName: !Ref IncidentsTable
+        - DynamoDBCrudPolicy:
+            TableName: !Ref ResourcesTable
+        - DynamoDBCrudPolicy:
+            TableName: !Ref TeamsTable
+        - DynamoDBCrudPolicy:
+            TableName: !Ref UsersTable
+        - S3CrudPolicy:
+            BucketName: !Ref EvidenceBucket
+        - SNSPublishMessagePolicy:
+            TopicName: !GetAtt EmergencyAlertsTopic.TopicName
+      Events:
+        ProxyApi:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref EmergencyApi
+            Path: /{proxy+}
+            Method: ANY
+
+  IncidentsTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      TableName: !Sub resqcloud-incidents-${StageName}
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - AttributeName: id
+          AttributeType: S
+        - AttributeName: trackingId
+          AttributeType: S
+      KeySchema:
+        - AttributeName: id
+          KeyType: HASH
+      GlobalSecondaryIndexes:
+        - IndexName: TrackingIdIndex
+          KeySchema:
+            - AttributeName: trackingId
+              KeyType: HASH
+          Projection:
+            ProjectionType: ALL
+
+  ResourcesTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      TableName: !Sub resqcloud-resources-${StageName}
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - AttributeName: id
+          AttributeType: S
+      KeySchema:
+        - AttributeName: id
+          KeyType: HASH
+
+  TeamsTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      TableName: !Sub resqcloud-teams-${StageName}
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - AttributeName: id
+          AttributeType: S
+      KeySchema:
+        - AttributeName: id
+          KeyType: HASH
+
+  UsersTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      TableName: !Sub resqcloud-users-${StageName}
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - AttributeName: id
+          AttributeType: S
+        - AttributeName: email
+          AttributeType: S
+      KeySchema:
+        - AttributeName: id
+          KeyType: HASH
+      GlobalSecondaryIndexes:
+        - IndexName: EmailIndex
+          KeySchema:
+            - AttributeName: email
+              KeyType: HASH
+          Projection:
+            ProjectionType: ALL
+
+  EvidenceBucket:
+    Type: AWS::S3::Bucket
+    Properties:
+      CorsConfiguration:
+        CorsRules:
+          - AllowedHeaders: ['*']
+            AllowedMethods: [GET, PUT, HEAD]
+            AllowedOrigins: ['*']
+            MaxAge: 3000
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        BlockPublicPolicy: true
+        IgnorePublicAcls: true
+        RestrictPublicBuckets: true
+
+  EmergencyAlertsTopic:
+    Type: AWS::SNS::Topic
+    Properties:
+      TopicName: !Sub resqcloud-emergency-alerts-${StageName}
+
+Outputs:
+  ApiUrl:
+    Description: HTTP API endpoint URL
+    Value: !Sub https://${EmergencyApi}.execute-api.${AWS::Region}.amazonaws.com/${StageName}
+  S3BucketName:
+    Description: S3 Bucket for Incident Photos
+    Value: !Ref EvidenceBucket
+  SnsTopicArn:
+    Description: SNS Topic ARN for Emergency Notifications
+    Value: !Ref EmergencyAlertsTopic
