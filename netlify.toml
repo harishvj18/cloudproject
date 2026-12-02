@@ -4,3 +4,10 @@
   base = "frontend"
   command = "npm ci --include=dev && npm run build"
   publish = "dist"
+
+# Single-page app: serve index.html for every route so shared or refreshed
+# links like /dashboard load instead of returning 404.
+[[redirects]]
+  from = "/*"
+  to = "/index.html"
+  status = 200
