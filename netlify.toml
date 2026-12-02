@@ -1,0 +1,6 @@
+# Build settings for the Vite frontend. These override the dashboard values
+# (which contained stray whitespace that broke base directory resolution).
+[build]
+  base = "frontend"
+  command = "npm ci --include=dev && npm run build"
+  publish = "dist"
