@@ -125,3 +125,19 @@ npm run dev   # Starts Vite app at http://localhost:5173
    node src/scripts/seedDynamo.js
    ```
 4. Build the frontend with `VITE_API_BASE_URL` pointing to the deployed `ApiUrl` output and host on S3 + CloudFront or AWS Amplify.
+
+---
+
+## GitHub Pages (Frontend) + Render (Backend) Deployment
+
+This repository includes `.github/workflows/deploy-pages.yml` and `render.yaml` for automated deployment from GitHub:
+
+1. **Deploy Backend on Render**:
+   - Sign in to [Render](https://dashboard.render.com/), click **New → Blueprint**, and select `harishvj18/cloudproject`.
+   - Render detects `render.yaml`, deploys `resqcloud-api` in Mock Mode, and gives you a live URL such as `https://resqcloud-api.onrender.com`.
+2. **Configure GitHub Pages & API URL**:
+   - In GitHub repository **Settings → Pages**, set **Source** to **GitHub Actions**.
+   - In **Settings → Secrets and variables → Actions → Variables**, add `VITE_API_BASE_URL` = `https://<your-render-service>.onrender.com/api`.
+   - *(Optional)* Add `VITE_GOOGLE_MAPS_API_KEY` under **Actions → Secrets**.
+3. **Trigger Deploy**:
+   - Every push to `main` (or **Actions → Deploy Frontend to GitHub Pages → Run workflow**) builds and publishes the frontend to `https://harishvj18.github.io/cloudproject/`.

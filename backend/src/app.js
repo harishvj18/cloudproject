@@ -9,6 +9,7 @@ import serviceRoutes from './routes/serviceRoutes.js';
 import { isMockMode } from './services/dataStore.js';
 
 const app = express();
+app.set('trust proxy', 1);
 
 app.use(
   helmet({
